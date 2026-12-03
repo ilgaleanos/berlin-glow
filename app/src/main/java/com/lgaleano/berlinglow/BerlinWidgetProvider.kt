@@ -13,6 +13,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Build
+import android.provider.AlarmClock
 import android.os.Bundle
 import android.widget.RemoteViews
 import java.text.SimpleDateFormat
@@ -95,12 +96,23 @@ class BerlinWidgetProvider : AppWidgetProvider() {
             return wPx to hPx
         }
 
+        /** Tapping the widget opens the clock app's alarm list (whichever app handles
+         *  AlarmClock.ACTION_SHOW_ALARMS), so alarms can be set straight from the home screen. */
+        private fun showAlarmsIntent(context: Context): PendingIntent {
+            val intent = Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            return PendingIntent.getActivity(
+                context, 1, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
         fun updateWidget(context: Context, mgr: AppWidgetManager, appWidgetId: Int) {
             val options = mgr.getAppWidgetOptions(appWidgetId)
             val (w, h) = targetSizePx(context, options)
             val bmp = renderClock(context, w, h)
             val views = RemoteViews(context.packageName, R.layout.widget_layout)
             views.setImageViewBitmap(R.id.widget_image, bmp)
+            views.setOnClickPendingIntent(R.id.widget_image, showAlarmsIntent(context))
             mgr.updateAppWidget(appWidgetId, views)
         }
 
