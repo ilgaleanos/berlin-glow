@@ -21,7 +21,12 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Personal sideloaded app: sign release with the debug keystore so it installs over
+            // the debug build (same signature) without uninstalling and losing the placed widget.
+            signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
 }
