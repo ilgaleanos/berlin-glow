@@ -4,7 +4,7 @@
     android:minHeight="190dp"
     android:targetCellWidth="2"
     android:targetCellHeight="3"
-    android:updatePeriodMillis="0"
+    android:updatePeriodMillis="1800000"
     android:resizeMode="horizontal|vertical"
     android:widgetCategory="home_screen"
     android:initialLayout="@layout/widget_layout" />

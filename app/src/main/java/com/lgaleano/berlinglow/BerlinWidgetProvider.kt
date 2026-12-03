@@ -12,6 +12,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.Build
 import android.os.Bundle
 import android.widget.RemoteViews
 import java.text.SimpleDateFormat
@@ -41,13 +42,30 @@ class BerlinWidgetProvider : AppWidgetProvider() {
             return (now / 60_000L + 1) * 60_000L
         }
 
-        /** setWindow, not setExactAndAllowWhileIdle: an exact alarm needs the user to grant
-         *  SCHEDULE_EXACT_ALARM by hand in Settings, which this app has no UI to ask for. A
-         *  tight window lands within a couple seconds of :00 without needing that permission. */
+        /** Exact alarm at the next :00. Since Android 12 the system stretches any setWindow
+         *  window shorter than 10 minutes up to 10 minutes, so the old 5 s window let the widget
+         *  lag by several minutes. USE_EXACT_ALARM (API 33+, auto-granted) and
+         *  SCHEDULE_EXACT_ALARM (API 31-32) make setExact available without a settings screen.
+         *  RTC (non-wakeup): with the screen off the alarm waits and fires as soon as the
+         *  device wakes, so it costs no battery while nobody is looking. */
         fun scheduleNextTick(context: Context) {
             val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            am.setWindow(AlarmManager.RTC, nextMinuteBoundary(), 5_000L, alarmIntent(context))
+            val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
+            if (canExact) {
+                am.setExact(AlarmManager.RTC, nextMinuteBoundary(), alarmIntent(context))
+            } else {
+                am.setWindow(AlarmManager.RTC, nextMinuteBoundary(), 5_000L, alarmIntent(context))
+            }
         }
+
+        /** Broadcasts after which the tick chain must be re-armed: a reboot or app update drops
+         *  pending alarms, and a clock/timezone change makes the scheduled boundary wrong. */
+        private val RESCHEDULE_ACTIONS = setOf(
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+        )
 
         fun cancelTicks(context: Context) {
             val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -175,7 +193,7 @@ class BerlinWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == ACTION_TICK) {
+        if (intent.action == ACTION_TICK || intent.action in RESCHEDULE_ACTIONS) {
             updateAll(context)
             scheduleNextTick(context)
         }
